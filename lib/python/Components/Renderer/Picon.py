@@ -1,4 +1,4 @@
-from os import listdir, path as ospath
+from os import scandir, path as ospath
 from re import sub
 
 from enigma import ePixmap, ePicLoad, eServiceCenter, eServiceReference, iServiceInformation
@@ -26,11 +26,10 @@ class PiconLocator:
 			try:
 				path = ospath.join(mountpoint, piconDirectory) + "/"
 				if ospath.isdir(path) and path not in self.searchPaths:
-					for fn in listdir(path):
-						if fn.endswith(".png") or fn.endswith(".svg"):
+					with scandir(path) as entries:
+						if any(entry.name.endswith((".png", ".svg")) for entry in entries):
 							print("[PiconLocator] adding path:", path)
 							self.searchPaths.append(path)
-							break
 			except:
 				pass
 
@@ -110,6 +109,22 @@ initPiconPaths()
 
 def getPiconName(serviceRef):
 	return piconLocator.getPiconName(serviceRef)
+
+
+def getDefaultPiconPath():
+	if piconLocator.activePiconPath:
+		return piconLocator.activePiconPath
+	if len(piconLocator.searchPaths) == 1:
+		return piconLocator.searchPaths[0]
+
+	def piconCount(path):
+		try:
+			with scandir(path) as entries:
+				return sum(1 for entry in entries if entry.name.endswith((".png", ".svg")))
+		except OSError:  # e.g. the folder was deleted or renamed after it was added
+			return 0
+
+	return max(piconLocator.searchPaths, key=piconCount, default=None)
 
 
 class Picon(Renderer):
